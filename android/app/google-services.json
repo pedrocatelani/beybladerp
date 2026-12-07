@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "634020865919",
+    "project_id": "beybladerp-813c1",
+    "storage_bucket": "beybladerp-813c1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:634020865919:android:f0f1ff5c949cf127eedc4a",
+        "android_client_info": {
+          "package_name": "com.lrb.beybladerp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "634020865919-vj58ghhp7e0ivblp732kgj5esggjeof3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lrb.beybladerp",
+            "certificate_hash": "4a9594d17fa2152e3b116aeb05c9a589649b52a1"
+          }
+        },
+        {
+          "client_id": "634020865919-eb3n04e19r1pff331u73l79d6ln53vku.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCaP67zT-YBJJWPoaYSv_x1wOcFyudZkCA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "634020865919-eb3n04e19r1pff331u73l79d6ln53vku.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

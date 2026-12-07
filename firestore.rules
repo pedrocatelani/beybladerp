@@ -1,0 +1,94 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    function myEmail() {
+      return request.auth.token.email;
+    }
+
+    function isAdmin() {
+      let path = /databases/$(database)/documents/users/$(myEmail());
+      return signedIn() && exists(path) && get(path).data.get('is_admin', false) == true;
+    }
+
+    match /users/{userEmail} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && myEmail() == userEmail
+        && request.resource.data.keys().hasOnly(['user', 'name', 'user_image', 'created_at'])
+        && request.resource.data.user == userEmail
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.user_image is string
+        && request.resource.data.created_at == request.time;
+      allow update: if signedIn()
+        && myEmail() == userEmail
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'user_image'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.user_image is string;
+      allow delete: if signedIn() && myEmail() == userEmail;
+    }
+
+    match /tournaments/{tournamentId} {
+      function tournamentOpen() {
+        return get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.status == 'open';
+      }
+
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'date', 'location', 'lbb_url', 'swiss_rounds', 'player_count', 'status', 'created_by', 'created_at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.date is timestamp
+        && request.resource.data.lbb_url is string
+        && request.resource.data.status == 'open'
+        && request.resource.data.player_count == 0
+        && request.resource.data.created_by == myEmail()
+        && request.resource.data.created_at == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'date', 'location', 'lbb_url', 'swiss_rounds', 'player_count', 'status', 'closed_at', 'closed_by'])
+        && request.resource.data.status in ['open', 'closed'];
+      allow delete: if false;
+
+      match /players/{playerId} {
+        allow read: if signedIn();
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['name', 'user_email', 'added_by', 'added_at'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.user_email is string
+          && request.resource.data.added_by == myEmail()
+          && request.resource.data.added_at == request.time;
+        allow delete: if isAdmin();
+        allow update: if false;
+      }
+
+      match /reports/{reportId} {
+        allow read: if isAdmin();
+        allow create: if signedIn()
+          && tournamentOpen()
+          && request.resource.data.keys().hasOnly(['round', 'player1', 'player2', 'judge_email', 'judge_name', 'events', 'sets', 'sets_won', 'winner', 'status', 'created_at'])
+          && request.resource.data.judge_email == myEmail()
+          && request.resource.data.status == 'new'
+          && request.resource.data.round is int
+          && request.resource.data.round > 0
+          && request.resource.data.winner in [1, 2]
+          && request.resource.data.events is list
+          && request.resource.data.events.size() > 0
+          && request.resource.data.events.size() <= 60
+          && request.resource.data.player1.player_id != request.resource.data.player2.player_id
+          && request.resource.data.created_at == request.time;
+        allow update: if isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'posted_by', 'posted_at'])
+          && request.resource.data.status in ['new', 'posted'];
+        allow delete: if false;
+      }
+    }
+  }
+}

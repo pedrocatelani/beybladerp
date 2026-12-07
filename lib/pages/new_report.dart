@@ -1,0 +1,389 @@
+import 'package:flutter/material.dart';
+
+import '../components/bottom_action_bar.dart';
+import '../components/current_user_builder.dart';
+import '../components/lrb_button.dart';
+import '../components/lrb_nav_bar.dart';
+import '../components/page_title.dart';
+import '../components/player_picker_sheet.dart';
+import '../components/user_avatar.dart';
+import '../models/player.dart';
+import '../theme.dart';
+import '../utils/auth_service.dart';
+import '../utils/route_args.dart';
+
+class NewReportPage extends StatefulWidget {
+  const NewReportPage({super.key, required this.args});
+
+  final NewReportArgs args;
+
+  @override
+  State<NewReportPage> createState() => _NewReportPageState();
+}
+
+class _NewReportPageState extends State<NewReportPage> {
+  Player? _player1;
+  Player? _player2;
+  late int? _round = widget.args.tournament.swissRounds == null ? 1 : null;
+
+  Player? get _me {
+    final email = AuthService().currentEmail;
+    for (final player in widget.args.players) {
+      if (player.userEmail == email) return player;
+    }
+    return null;
+  }
+
+  Future<void> _pick(int slot) async {
+    final other = slot == 1 ? _player2 : _player1;
+    final picked = await pickPlayer(
+      context,
+      title: 'jogador $slot',
+      players: widget.args.players,
+      excludedId: other?.id,
+    );
+    if (picked == null) return;
+    setState(() => slot == 1 ? _player1 = picked : _player2 = picked);
+  }
+
+  void _useMe(Player me) => setState(() {
+    _player1 = me;
+    if (_player2?.id == me.id) _player2 = null;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tournament = widget.args.tournament;
+    final me = _me;
+    final rounds = tournament.swissRounds;
+    final ready = _player1 != null && _player2 != null && _round != null;
+
+    return CurrentUserBuilder(
+      builder:
+          (context, user) => Scaffold(
+            body: Column(
+              children: [
+                Expanded(
+                  child: SafeArea(
+                    bottom: false,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 6, 24, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Transform.translate(
+                            offset: const Offset(-10, 0),
+                            child: const BackChevron(),
+                          ),
+                          Text(
+                            tournament.name.toUpperCase(),
+                            style: LrbText.call(
+                              11,
+                              color: LrbColors.petrol,
+                              weight: FontWeight.w500,
+                              spacing: 0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const PageTitle(title: 'report de match'),
+                          const SizedBox(height: 20),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('JOGADOR 1', style: LrbText.label()),
+                              if (me != null)
+                                SizedBox(
+                                  height: 32,
+                                  child: OutlinedButton(
+                                    onPressed: () => _useMe(me),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: LrbColors.petrol,
+                                      side: const BorderSide(
+                                        color: LrbColors.petrol,
+                                        width: 1.5,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      textStyle: LrbText.body(
+                                        12,
+                                        weight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    child: const Text('Sou eu'),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          _PlayerSlot(
+                            player: _player1,
+                            label: 'Escolher jogador 1',
+                            color: LrbColors.petrol,
+                            onTap: () => _pick(1),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Divider(color: LrbColors.gold),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                child: Text(
+                                  'VS',
+                                  style: LrbText.title(
+                                    26,
+                                    color: LrbColors.gold,
+                                  ),
+                                ),
+                              ),
+                              const Expanded(
+                                child: Divider(color: LrbColors.gold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text('JOGADOR 2', style: LrbText.label()),
+                          const SizedBox(height: 10),
+                          _PlayerSlot(
+                            player: _player2,
+                            label: 'Escolher jogador 2',
+                            color: LrbColors.dark,
+                            onTap: () => _pick(2),
+                          ),
+                          const SizedBox(height: 20),
+                          Text('RODADA DO SUÍÇO', style: LrbText.label()),
+                          const SizedBox(height: 10),
+                          if (rounds != null)
+                            _RoundGrid(
+                              count: rounds,
+                              selected: _round,
+                              onSelect:
+                                  (value) => setState(() => _round = value),
+                            )
+                          else
+                            _RoundStepper(
+                              value: _round ?? 1,
+                              onChanged:
+                                  (value) => setState(() => _round = value),
+                            ),
+                          const SizedBox(height: 20),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: LrbColors.infoBox,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.gavel,
+                                  size: 20,
+                                  color: LrbColors.petrol,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        const TextSpan(text: 'Juiz: '),
+                                        TextSpan(
+                                          text: 'você (${user?.name ?? '...'})',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const TextSpan(
+                                          text:
+                                              '. Quem inicia o report fica registrado como juiz.',
+                                        ),
+                                      ],
+                                    ),
+                                    style: LrbText.body(13, height: 1.4),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                BottomActionBar(
+                  child: AccentButton(
+                    label: 'Começar partida',
+                    onPressed:
+                        ready && user != null
+                            ? () => Navigator.pushNamed(
+                              context,
+                              '/match',
+                              arguments: MatchArgs(
+                                tournament: tournament,
+                                round: _round!,
+                                player1: _player1!,
+                                player2: _player2!,
+                                judgeEmail: user.email,
+                                judgeName: user.name,
+                              ),
+                            )
+                            : null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+    );
+  }
+}
+
+class _PlayerSlot extends StatelessWidget {
+  const _PlayerSlot({
+    required this.player,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final Player? player;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    button: true,
+    child: Material(
+      color: LrbColors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          height: 58,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: LrbColors.border, width: 1.5),
+          ),
+          child: Row(
+            children: [
+              if (player != null) ...[
+                UserAvatar(
+                  name: player!.name,
+                  background: color,
+                  foreground: LrbColors.white,
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Text(
+                  player?.name ?? 'Toque para escolher',
+                  overflow: TextOverflow.ellipsis,
+                  style: LrbText.body(
+                    16,
+                    color: player == null ? LrbColors.muted : LrbColors.text,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const Icon(Icons.expand_more, color: LrbColors.muted),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _RoundGrid extends StatelessWidget {
+  const _RoundGrid({
+    required this.count,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final int count;
+  final int? selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) => GridView.count(
+    crossAxisCount: 5,
+    mainAxisSpacing: 8,
+    crossAxisSpacing: 8,
+    childAspectRatio: 1.1,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    children: [
+      for (var n = 1; n <= count; n++)
+        Semantics(
+          selected: n == selected,
+          button: true,
+          child: Material(
+            color: n == selected ? LrbColors.petrol : LrbColors.white,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => onSelect(n),
+              child: Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: n == selected ? LrbColors.petrol : LrbColors.border,
+                    width: 1.5,
+                  ),
+                ),
+                child: Text(
+                  '$n',
+                  style: LrbText.title(
+                    24,
+                    color: n == selected ? LrbColors.white : LrbColors.petrol,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+class _RoundStepper extends StatelessWidget {
+  const _RoundStepper({required this.value, required this.onChanged});
+
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = value;
+    return Row(
+      children: [
+        IconButton.outlined(
+          tooltip: 'Diminuir rodada',
+          onPressed: current > 1 ? () => onChanged(current - 1) : null,
+          icon: const Icon(Icons.remove),
+        ),
+        Container(
+          width: 80,
+          alignment: Alignment.center,
+          child: Text('$current', style: LrbText.title(32)),
+        ),
+        IconButton.outlined(
+          tooltip: 'Aumentar rodada',
+          onPressed: current < 15 ? () => onChanged(current + 1) : null,
+          icon: const Icon(Icons.add),
+        ),
+      ],
+    );
+  }
+}

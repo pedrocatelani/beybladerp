@@ -1,0 +1,49 @@
+name: beybladerp
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.7.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
+  cloud_firestore: ^7.1.0
+  google_sign_in: ^7.2.0
+  google_fonts: ^6.3.2
+  image_picker: ^1.2.1
+  url_launcher: ^6.3.2
+  intl: ^0.19.0
+  flutter_localizations:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_native_splash: ^2.4.6
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/lrb_logo.png
+    - assets/brand/logo_light.png
+    - assets/brand/logo_dark.png
+
+flutter_native_splash:
+  color: "#0E3B3A"
+  image: assets/brand/splash.png
+  android_12:
+    color: "#0E3B3A"
+    image: assets/brand/splash.png
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/brand/icon.png
+  adaptive_icon_background: "#0E3B3A"
+  adaptive_icon_foreground: assets/brand/icon_foreground.png
