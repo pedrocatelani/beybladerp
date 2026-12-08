@@ -111,6 +111,7 @@ A navbar flutuante tem 2 abas: **Torneios** e **Perfil**. Check-in/deck-check va
 | `BottomActionBar` | `bottom_action_bar.dart` | Faixa escura fixa no rodapé |
 | `LrbNavBar`, `LrbNavScaffold`, `BackChevron` | `lrb_nav_bar.dart` | Navbar flutuante (Torneios e Perfil) e seta de voltar |
 | `UserAvatar` | `user_avatar.dart` | Foto base64 ou iniciais, com anel dourado opcional |
+| `PlayerAvatar` | `player_avatar.dart` | Avatar de um jogador do torneio: busca a foto em `users/{user_email}` (cache em memória por e-mail, limpo ao trocar a própria foto); jogador sem conta mostra as iniciais |
 | `StatusPill` | `status_pill.dart` | Selos HOJE, ADMIN, NOVO, LANÇADO, ENCERRADO |
 | `BrandMark`, `BrandHeader` | `brand_mark.dart` | Logo C (claro/escuro), selo redondo `lrb_logo.png` e cabeçalho verde-petróleo |
 | `AuthFooter` | `auth_footer.dart` | Rodapé escuro do login, cadastro e completar cadastro |

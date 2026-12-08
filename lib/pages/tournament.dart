@@ -150,7 +150,8 @@ class _TournamentPageState extends State<TournamentPage> {
               ),
               _Tabs(
                 tab: tab,
-                playerCount: tournament.playerCount,
+                playerCount:
+                    snapshot.hasData ? players.length : tournament.playerCount,
                 isAdmin: isAdmin,
                 newCount: _newCount,
                 onSelect: (value) => setState(() => _tab = value),
