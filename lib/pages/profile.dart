@@ -6,6 +6,7 @@ import '../components/lrb_button.dart';
 import '../components/lrb_nav_bar.dart';
 import '../components/status_pill.dart';
 import '../components/user_avatar.dart';
+import '../components/player_avatar.dart';
 import '../models/app_user.dart';
 import '../theme.dart';
 import '../utils/auth_service.dart';
@@ -46,6 +47,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       if (action == _PhotoAction.remove) {
         await _users.updatePhoto(_auth.currentEmail, '');
+        PlayerAvatar.evict(_auth.currentEmail);
         if (mounted) showMessage(context, 'Foto removida.');
       } else {
         final source =
@@ -55,6 +57,7 @@ class _ProfilePageState extends State<ProfilePage> {
         final photo = await pickPhotoBase64(source);
         if (photo != null) {
           await _users.updatePhoto(_auth.currentEmail, photo);
+          PlayerAvatar.evict(_auth.currentEmail);
           if (mounted) showMessage(context, 'Foto atualizada.');
         }
       }
@@ -70,34 +73,10 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _editName(AppUser user) async {
-    final controller = TextEditingController(text: user.name);
     final name = await showDialog<String>(
       context: context,
-      builder:
-          (context) => AlertDialog(
-            title: const Text('Seu nome'),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              maxLength: 100,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                hintText: 'Como você é chamado',
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancelar'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, controller.text.trim()),
-                child: const Text('Salvar'),
-              ),
-            ],
-          ),
+      builder: (_) => _EditNameDialog(initialName: user.name),
     );
-    controller.dispose();
     if (name == null || name.isEmpty || name == user.name || !mounted) return;
     try {
       await _auth.updateDisplayName(name);
@@ -459,4 +438,47 @@ class _SheetOption extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _EditNameDialog extends StatefulWidget {
+  const _EditNameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_EditNameDialog> createState() => _EditNameDialogState();
+}
+
+class _EditNameDialogState extends State<_EditNameDialog> {
+  late final _controller = TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Seu nome'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 100,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(hintText: 'Como você é chamado'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Salvar'),
+        ),
+      ],
+    );
+  }
 }

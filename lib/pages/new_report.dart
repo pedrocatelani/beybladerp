@@ -6,7 +6,7 @@ import '../components/lrb_button.dart';
 import '../components/lrb_nav_bar.dart';
 import '../components/page_title.dart';
 import '../components/player_picker_sheet.dart';
-import '../components/user_avatar.dart';
+import '../components/player_avatar.dart';
 import '../models/player.dart';
 import '../theme.dart';
 import '../utils/auth_service.dart';
@@ -276,8 +276,9 @@ class _PlayerSlot extends StatelessWidget {
           child: Row(
             children: [
               if (player != null) ...[
-                UserAvatar(
+                PlayerAvatar(
                   name: player!.name,
+                  userEmail: player!.userEmail,
                   background: color,
                   foreground: LrbColors.white,
                 ),

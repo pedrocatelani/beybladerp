@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/player.dart';
 import '../theme.dart';
 import '../utils/feedback.dart';
-import 'user_avatar.dart';
+import 'player_avatar.dart';
 
 class PlayersList extends StatelessWidget {
   const PlayersList({
@@ -110,7 +110,7 @@ class _PlayerRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          UserAvatar(name: player.name),
+          PlayerAvatar(name: player.name, userEmail: player.userEmail),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

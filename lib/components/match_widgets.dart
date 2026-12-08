@@ -42,9 +42,11 @@ class MatchTopBar extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 60,
+            width: 76,
             child: Text(
               'MD3 · 4 pts',
+              maxLines: 1,
+              softWrap: false,
               textAlign: TextAlign.end,
               style: LrbText.body(11, color: LrbColors.mutedOnDark),
             ),
@@ -284,70 +286,99 @@ class RecentFinishes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final recent = state.events.reversed.take(4).toList();
+    final history = state.events.reversed.toList();
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ÚLTIMOS FINISHES',
+            'FINISHES DA PARTIDA',
             style: LrbText.label().copyWith(letterSpacing: 1.8),
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 96,
-            child: Column(
-              children: [
-                for (final scored in recent)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 30,
-                          child: Text(
-                            'S${scored.set}',
-                            style: LrbText.body(13, color: LrbColors.muted),
-                          ),
-                        ),
-                        Container(
-                          width: 8,
-                          height: 8,
-                          margin: const EdgeInsets.only(right: 10),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color:
-                                scored.event.player == 1
-                                    ? LrbColors.petrol
-                                    : LrbColors.dark,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            '${scored.event.player == 1 ? name1 : name2} · ${scored.event.finish.label} +${scored.event.finish.points}',
-                            overflow: TextOverflow.ellipsis,
-                            style: LrbText.body(13, weight: FontWeight.w600),
-                          ),
-                        ),
-                        Text(
-                          '${scored.p1}–${scored.p2}',
-                          style: LrbText.body(
-                            13,
-                            color: LrbColors.petrol,
-                            weight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+          Container(
+            height: 132,
+            decoration: BoxDecoration(
+              color: LrbColors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: LrbColors.border),
             ),
+            child:
+                history.isEmpty
+                    ? Center(
+                      child: Text(
+                        'Nenhum ponto ainda.',
+                        style: LrbText.body(13, color: LrbColors.muted),
+                      ),
+                    )
+                    : Scrollbar(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        itemCount: history.length,
+                        itemExtent: 30,
+                        itemBuilder:
+                            (context, index) => _HistoryRow(
+                              scored: history[index],
+                              name:
+                                  history[index].event.player == 1
+                                      ? name1
+                                      : name2,
+                            ),
+                      ),
+                    ),
           ),
         ],
       ),
     );
   }
+}
+
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({required this.scored, required this.name});
+
+  final ScoredEvent scored;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      SizedBox(
+        width: 30,
+        child: Text(
+          'S${scored.set}',
+          style: LrbText.body(13, color: LrbColors.muted),
+        ),
+      ),
+      Container(
+        width: 8,
+        height: 8,
+        margin: const EdgeInsets.only(right: 10),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: scored.event.player == 1 ? LrbColors.petrol : LrbColors.dark,
+        ),
+      ),
+      Expanded(
+        child: Text(
+          '$name · ${scored.event.finish.label} +${scored.event.finish.points}',
+          overflow: TextOverflow.ellipsis,
+          style: LrbText.body(13, weight: FontWeight.w600),
+        ),
+      ),
+      Text(
+        '${scored.p1}–${scored.p2}',
+        style: LrbText.body(
+          13,
+          color: LrbColors.petrol,
+          weight: FontWeight.w700,
+        ),
+      ),
+    ],
+  );
 }
 
 class MatchSummarySheet extends StatelessWidget {

@@ -45,19 +45,15 @@ class _ReportsListState extends State<ReportsList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 8,
-          children: [
+        _FilterBar(
+          labels: [
             for (final (index, filter) in _filters.indexed)
-              _FilterChip(
-                label:
-                    index == 1 && widget.newCount > 0
-                        ? '${filter.$1} (${widget.newCount})'
-                        : filter.$1,
-                selected: index == _filter,
-                onTap: () => _select(index),
-              ),
+              index == 1 && widget.newCount > 0
+                  ? '${filter.$1} (${widget.newCount})'
+                  : filter.$1,
           ],
+          selected: _filter,
+          onSelect: _select,
         ),
         const SizedBox(height: 10),
         StreamBuilder<List<Report>>(
@@ -93,39 +89,53 @@ class _ReportsListState extends State<ReportsList> {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.labels,
     required this.selected,
-    required this.onTap,
+    required this.onSelect,
   });
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelect;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(999),
-    onTap: onTap,
-    child: Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: selected ? LrbColors.petrol : null,
-        borderRadius: BorderRadius.circular(999),
-        border:
-            selected ? null : Border.all(color: LrbColors.border, width: 1.5),
-      ),
-      child: Text(
-        label,
-        style: LrbText.body(
-          13,
-          color: selected ? LrbColors.white : LrbColors.text,
-          weight: FontWeight.w600,
-        ),
-      ),
+  Widget build(BuildContext context) => Container(
+    height: 44,
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: LrbColors.white,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: LrbColors.border, width: 1.5),
+    ),
+    child: Row(
+      children: [
+        for (final (index, label) in labels.indexed)
+          Expanded(
+            child: Material(
+              color: index == selected ? LrbColors.petrol : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => onSelect(index),
+                child: Center(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: LrbText.body(
+                      13,
+                      color:
+                          index == selected ? LrbColors.white : LrbColors.text,
+                      weight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     ),
   );
 }
