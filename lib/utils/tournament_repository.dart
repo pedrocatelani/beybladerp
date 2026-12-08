@@ -43,6 +43,40 @@ class TournamentRepository {
     return doc.id;
   }
 
+  Future<void> update(
+    String id, {
+    required String name,
+    required DateTime date,
+    required String location,
+    required String lbbUrl,
+    required int? swissRounds,
+  }) => _tournaments.doc(id).update({
+    'name': name,
+    'date': Timestamp.fromDate(date),
+    'location': location,
+    'lbb_url': lbbUrl,
+    'swiss_rounds': swissRounds ?? FieldValue.delete(),
+  });
+
+  Future<void> delete(String id) async {
+    const batchLimit = 450;
+    final tournament = _tournaments.doc(id);
+    final reports = await tournament.collection('reports').get();
+    final players = await tournament.collection('players').get();
+    final refs = [
+      ...reports.docs.map((doc) => doc.reference),
+      ...players.docs.map((doc) => doc.reference),
+    ];
+    for (var i = 0; i < refs.length; i += batchLimit) {
+      final batch = FirebaseFirestore.instance.batch();
+      for (final ref in refs.skip(i).take(batchLimit)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+    await tournament.delete();
+  }
+
   Future<void> close(String id, String adminEmail) =>
       _tournaments.doc(id).update({
         'status': 'closed',

@@ -6,13 +6,16 @@ import '../components/lrb_nav_bar.dart';
 import '../components/lrb_text_field.dart';
 import '../components/page_title.dart';
 import '../components/status_pill.dart';
+import '../models/tournament.dart';
 import '../utils/auth_service.dart';
 import '../utils/feedback.dart';
 import '../utils/formatters.dart';
 import '../utils/tournament_repository.dart';
 
 class NewTournamentPage extends StatefulWidget {
-  const NewTournamentPage({super.key});
+  const NewTournamentPage({super.key, this.tournament});
+
+  final Tournament? tournament;
 
   @override
   State<NewTournamentPage> createState() => _NewTournamentPageState();
@@ -30,6 +33,33 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
   DateTime? _day;
   TimeOfDay? _hour;
   bool _busy = false;
+  bool _loaded = false;
+
+  Tournament? get _editing => widget.tournament;
+
+  @override
+  void initState() {
+    super.initState();
+    final tournament = _editing;
+    if (tournament == null) return;
+    _name.text = tournament.name;
+    _location.text = tournament.location;
+    _url.text = tournament.lbbUrl;
+    _rounds.text = tournament.swissRounds?.toString() ?? '';
+    _day = tournament.date;
+    _hour = TimeOfDay.fromDateTime(tournament.date);
+    _date.text = formatFullDate(tournament.date);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final hour = _hour;
+    if (!_loaded && _editing != null && hour != null) {
+      _loaded = true;
+      _time.text = hour.format(context);
+    }
+  }
 
   @override
   void dispose() {
@@ -69,15 +99,32 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
     });
   }
 
-  Future<void> _create() async {
+  Future<void> _save() async {
     if (_busy || !_form.currentState!.validate()) return;
     final day = _day!;
     final hour = _hour!;
+    final date = DateTime(day.year, day.month, day.day, hour.hour, hour.minute);
+    final editing = _editing;
     setState(() => _busy = true);
     try {
+      if (editing != null) {
+        await _repository.update(
+          editing.id,
+          name: _name.text.trim(),
+          date: date,
+          location: _location.text.trim(),
+          lbbUrl: _url.text.trim(),
+          swissRounds: int.tryParse(_rounds.text.trim()),
+        );
+        if (!mounted) return;
+        final navigator = Navigator.of(context);
+        showMessage(context, 'Torneio atualizado.');
+        navigator.pop();
+        return;
+      }
       final id = await _repository.create(
         name: _name.text.trim(),
-        date: DateTime(day.year, day.month, day.day, hour.hour, hour.minute),
+        date: date,
         location: _location.text.trim(),
         lbbUrl: _url.text.trim(),
         swissRounds: int.tryParse(_rounds.text.trim()),
@@ -87,7 +134,12 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
       Navigator.pushReplacementNamed(context, '/tournament', arguments: id);
     } catch (_) {
       if (!mounted) return;
-      showMessage(context, 'Não foi possível criar o torneio.');
+      showMessage(
+        context,
+        editing != null
+            ? 'Não foi possível salvar o torneio.'
+            : 'Não foi possível criar o torneio.',
+      );
       setState(() => _busy = false);
     }
   }
@@ -116,7 +168,9 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
                     const StatusPill.admin(),
                   ],
                 ),
-                const PageTitle(call: 'CRIAR', title: 'novo torneio'),
+                _editing != null
+                    ? const PageTitle(call: 'EDITAR', title: 'torneio')
+                    : const PageTitle(call: 'CRIAR', title: 'novo torneio'),
                 const SizedBox(height: 18),
                 LrbTextField(
                   label: 'Nome do torneio',
@@ -194,8 +248,9 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
                 ),
                 const SizedBox(height: 20),
                 PrimaryButton(
-                  label: 'Criar torneio',
-                  onPressed: _create,
+                  label:
+                      _editing != null ? 'Salvar alterações' : 'Criar torneio',
+                  onPressed: _save,
                   loading: _busy,
                 ),
               ],

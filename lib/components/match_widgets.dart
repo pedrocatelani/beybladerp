@@ -381,6 +381,58 @@ class _HistoryRow extends StatelessWidget {
   );
 }
 
+class SetWinnerDialog extends StatelessWidget {
+  const SetWinnerDialog({
+    super.key,
+    required this.winnerName,
+    required this.set,
+    required this.score,
+  });
+
+  final String winnerName;
+  final int set;
+  final SetScore score;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    child: AlertDialog(
+      title: const Text('Confirmar vencedor?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            winnerName,
+            style: LrbText.title(
+              32,
+              color: LrbColors.petrol,
+              weight: FontWeight.w800,
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Set $set · ${score.p1}–${score.p2}',
+            style: LrbText.body(14, color: LrbColors.muted),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Corrigir'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: LrbColors.petrol),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Confirmar'),
+        ),
+      ],
+    ),
+  );
+}
+
 class MatchSummarySheet extends StatelessWidget {
   const MatchSummarySheet({super.key, required this.args, required this.state});
 
@@ -447,7 +499,7 @@ class MatchSummarySheet extends StatelessWidget {
             Center(
               child: TextButton(
                 onPressed: () => Navigator.pop(context, 'undo'),
-                child: const Text('Desfazer último ponto e corrigir'),
+                child: const Text('Corrigir'),
               ),
             ),
           ],
