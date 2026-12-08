@@ -49,6 +49,9 @@ Route<dynamic>? _onGenerateRoute(RouteSettings settings) {
     '/tournaments' => const TournamentsPage(),
     '/profile' => const ProfilePage(),
     '/tournament/new' => const NewTournamentPage(),
+    '/tournament/edit' when args is Tournament => NewTournamentPage(
+      tournament: args,
+    ),
     '/tournament' when args is String => TournamentPage(tournamentId: args),
     '/tournament/players' when args is Tournament => AddPlayersPage(
       tournament: args,

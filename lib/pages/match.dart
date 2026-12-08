@@ -25,8 +25,32 @@ class _MatchPageState extends State<MatchPage> {
   MatchArgs get _args => widget.args;
 
   Future<void> _add(int player, Finish finish) async {
+    final before = MatchState.fromEvents(_events).sets.length;
     setState(() => _events.add(MatchEvent(player, finish)));
-    if (MatchState.fromEvents(_events).isFinished) await _showSummary();
+    final state = MatchState.fromEvents(_events);
+    if (state.isFinished) {
+      await _showSummary();
+    } else if (state.sets.length > before) {
+      await _confirmSet(state);
+    }
+  }
+
+  Future<void> _confirmSet(MatchState state) async {
+    final score = state.sets.last;
+    final winnerName =
+        score.winner == 1 ? _args.player1.name : _args.player2.name;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => SetWinnerDialog(
+            winnerName: winnerName,
+            set: state.sets.length,
+            score: score,
+          ),
+    );
+    if (!mounted) return;
+    if (confirmed != true) _undo();
   }
 
   void _undo() {
@@ -40,6 +64,8 @@ class _MatchPageState extends State<MatchPage> {
       context: context,
       backgroundColor: LrbColors.paper,
       isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),

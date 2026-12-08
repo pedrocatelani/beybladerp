@@ -41,6 +41,7 @@ class _TournamentPageState extends State<TournamentPage> {
   );
   int _tab = 0;
   bool _busy = false;
+  bool _deleting = false;
 
   Future<void> _openLbb(Tournament tournament) async {
     final uri = Uri.tryParse(tournament.lbbUrl);
@@ -90,6 +91,58 @@ class _TournamentPageState extends State<TournamentPage> {
     }
   }
 
+  Future<void> _delete(Tournament tournament) async {
+    if (_busy) return;
+    final confirmed = await confirmAction(
+      context,
+      title: 'Excluir torneio?',
+      message:
+          '${tournament.name} será excluído junto com os jogadores e todos os reports. Essa ação não pode ser desfeita.',
+      confirmLabel: 'Excluir',
+    );
+    if (!confirmed || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    setState(() {
+      _busy = true;
+      _deleting = true;
+    });
+    try {
+      await _repository.delete(tournament.id);
+      navigator.pushNamedAndRemoveUntil('/tournaments', (_) => false);
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(const SnackBar(content: Text('Torneio excluído.')));
+    } catch (_) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('Não foi possível excluir o torneio.')),
+        );
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _deleting = false;
+        });
+      }
+    }
+  }
+
+  void _onAction(
+    _TournamentAction action,
+    Tournament tournament,
+    String adminEmail,
+  ) {
+    switch (action) {
+      case _TournamentAction.edit:
+        Navigator.pushNamed(context, '/tournament/edit', arguments: tournament);
+      case _TournamentAction.toggleStatus:
+        _toggleStatus(tournament, adminEmail);
+      case _TournamentAction.delete:
+        _delete(tournament);
+    }
+  }
+
   Future<void> _removePlayer(Player player) async {
     try {
       await _repository.removePlayer(widget.tournamentId, player.id);
@@ -114,7 +167,9 @@ class _TournamentPageState extends State<TournamentPage> {
                   ),
                   body: Center(
                     child:
-                        snapshot.connectionState == ConnectionState.waiting
+                        _deleting ||
+                                snapshot.connectionState ==
+                                    ConnectionState.waiting
                             ? const CircularProgressIndicator()
                             : Text(
                               'Torneio não encontrado.',
@@ -145,8 +200,9 @@ class _TournamentPageState extends State<TournamentPage> {
                 tournament: tournament,
                 isAdmin: isAdmin,
                 onOpenLbb: () => _openLbb(tournament),
-                onToggleStatus:
-                    () => _toggleStatus(tournament, user?.email ?? ''),
+                onAction:
+                    (action) =>
+                        _onAction(action, tournament, user?.email ?? ''),
               ),
               _Tabs(
                 tab: tab,
@@ -215,18 +271,20 @@ class _TournamentPageState extends State<TournamentPage> {
   }
 }
 
+enum _TournamentAction { edit, toggleStatus, delete }
+
 class _Header extends StatelessWidget {
   const _Header({
     required this.tournament,
     required this.isAdmin,
     required this.onOpenLbb,
-    required this.onToggleStatus,
+    required this.onAction,
   });
 
   final Tournament tournament;
   final bool isAdmin;
   final VoidCallback onOpenLbb;
-  final VoidCallback onToggleStatus;
+  final ValueChanged<_TournamentAction> onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -261,18 +319,29 @@ class _Header extends StatelessWidget {
                 const StatusPill.todayOnDark(),
               if (phase == TournamentPhase.closed) const StatusPill.closed(),
               if (isAdmin)
-                PopupMenuButton<bool>(
+                PopupMenuButton<_TournamentAction>(
                   tooltip: 'Opções do torneio',
                   iconColor: LrbColors.white,
-                  onSelected: (_) => onToggleStatus(),
+                  onSelected: onAction,
                   itemBuilder:
                       (_) => [
+                        const PopupMenuItem(
+                          value: _TournamentAction.edit,
+                          child: Text('Editar torneio'),
+                        ),
                         PopupMenuItem(
-                          value: true,
+                          value: _TournamentAction.toggleStatus,
                           child: Text(
                             tournament.isOpen
                                 ? 'Encerrar torneio'
                                 : 'Reabrir torneio',
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: _TournamentAction.delete,
+                          child: Text(
+                            'Excluir torneio',
+                            style: TextStyle(color: LrbColors.error),
                           ),
                         ),
                       ],

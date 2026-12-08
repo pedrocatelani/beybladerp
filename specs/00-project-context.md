@@ -91,7 +91,8 @@ tool/                        Scripts auxiliares (tool/brand gera os assets da ma
 | `/complete-profile` | `CompleteProfilePage` | Primeiro acesso com Google, sem documento em `users`: confirma o nome e se quer usar a foto do Google |
 | `/tournaments` | `TournamentsPage` | Rota inicial com usuário logado. Lista dividida em Acontecendo, Próximos e Encerrados. O botão "Novo torneio" só aparece para admin |
 | `/tournament/new` | `NewTournamentPage` | Só admin. Nome, data, horário, local, link da LBB e número de rodadas do suíço (opcional) |
-| `/tournament` | `TournamentPage` | Recebe o ID. Cabeçalho com o link da LBB, aba **Jogadores** e aba **Reports** (só admin, com filtros Todos/Novos/Lançados). Botão fixo "Iniciar report de match" |
+| `/tournament` | `TournamentPage` | Recebe o ID. Cabeçalho com o link da LBB, aba **Jogadores** e aba **Reports** (só admin, com filtros Todos/Novos/Lançados). Botão fixo "Iniciar report de match". Menu "⋮" do admin: editar, encerrar/reabrir e excluir torneio |
+| `/tournament/edit` | `NewTournamentPage` (modo edição) | Só admin. Recebe o `Tournament`; campos preenchidos, "Salvar alterações" |
 | `/tournament/players` | `AddPlayersPage` | Só admin. Busca contas do app ou adiciona jogador sem conta pelo nome |
 | `/report/new` | `NewReportPage` | Jogador 1 (com atalho "Sou eu"), jogador 2 e rodada do suíço. Mostra quem será o juiz |
 | `/match` | `MatchPage` | Placar: 4 botões de finish por jogador, "Desfazer último ponto", últimos finishes e, ao final, "Enviar report" |
@@ -189,8 +190,8 @@ Em `firestore.rules`. Resumo:
 | Caminho | Regra |
 |---|---|
 | `users/{email}` | Leitura por qualquer usuário autenticado (a busca de jogadores precisa de nome e e-mail). Criação e atualização só pelo dono, com os campos restritos; `is_admin` nunca é gravado pelo app. Exclusão pelo dono |
-| `tournaments/{id}` e `players` | Leitura por qualquer usuário autenticado. Escrita só por admin |
-| `reports` | Criação por qualquer usuário autenticado, com `judge_email` igual ao token e `status: 'new'`. Leitura só por admin. Atualização só por admin e só de `status`, `posted_by` e `posted_at`. Exclusão negada |
+| `tournaments/{id}` e `players` | Leitura por qualquer usuário autenticado. Escrita e exclusão só por admin |
+| `reports` | Criação por qualquer usuário autenticado, com `judge_email` igual ao token e `status: 'new'`. Leitura só por admin. Atualização só por admin e só de `status`, `posted_by` e `posted_at`. Exclusão só por admin (usada ao excluir o torneio) |
 | Qualquer outro caminho | Negado |
 
 Ponto de atenção: com leitura aberta de `users`, a foto em base64 também fica legível para todos. Se isso incomodar, a busca pode usar uma coleção separada só com nome e e-mail.
@@ -210,13 +211,13 @@ Ponto de atenção: com leitura aberta de `users`, a foto em base64 também fica
 2. **Login por e-mail**: Auth → `/tournaments`. "Esqueci minha senha" usa `sendPasswordResetEmail`.
 3. **Login/cadastro com Google**: se `users/{email}` existe, entra direto. Senão vai para `/complete-profile`, que cria o documento. Se o app for fechado no meio, a abertura verifica o documento e volta para essa tela.
 4. **Foto de perfil**: o botão de câmera (ou "Trocar foto de perfil") abre uma folha com "Escolher da galeria", "Tirar foto", "Remover foto" e "Cancelar".
-5. **Criar torneio** (admin): formulário → `tournaments` → abre o torneio.
+5. **Criar, editar e excluir torneio** (admin): formulário → `tournaments` → abre o torneio. "Editar torneio" (menu "⋮") reabre o formulário preenchido e salva com `update`. "Excluir torneio" pede confirmação e apaga `reports`, `players` e, por último, o torneio, em batches de até 450 operações.
 6. **Adicionar jogadores** (admin): busca por nome/e-mail em `users` → "Adicionar". Se não achar, "Adicionar '<texto>' como jogador sem conta" grava só o nome.
 7. **Match report** (qualquer usuário):
    1. "Iniciar report de match" → escolhe o jogador 1 (atalho "Sou eu" se o usuário estiver no torneio), o jogador 2 (diferente do 1) e a rodada.
    2. O placar começa em 0–0 no set 1. Cada botão soma ao jogador os pontos do finish (Xtreme 3, Over 2, Burst 2, Spin 1).
-   3. Quando um jogador chega a **4 ou mais pontos**, ele vence o set e o placar zera para o próximo. O placar do set pode passar de 4 (ex.: 3 + Xtreme = 6).
-   4. Quem vence **2 sets** vence o match. Os botões de ponto travam e aparece o resumo com "Enviar report".
+   3. Quando um jogador chega a **4 ou mais pontos**, ele vence o set e o placar zera para o próximo. O placar do set pode passar de 4 (ex.: 3 + Xtreme = 6). Se o match não acabou, abre o diálogo "Confirmar vencedor?" (não dispensável): "Confirmar" segue para o próximo set e "Corrigir" desfaz o último ponto.
+   4. Quem vence **2 sets** vence o match. Os botões de ponto travam e aparece o resumo (não dispensável) com "Enviar report" e "Corrigir", que faz o papel da confirmação do último set.
    5. "Desfazer último ponto" remove o último finish, inclusive o que fechou um set ou o match. O placar é sempre recalculado a partir da lista de eventos.
    6. O report fica só no aparelho até "Enviar report". Só depois disso ele é gravado em `reports` com `status: 'new'`.
 8. **Reports** (admin): aba Reports do torneio, com filtros Todos/Novos/Lançados e um selo com os novos. Cada item mostra a rodada, os jogadores, o placar em sets, o juiz e o horário. Ao abrir, mostra os finishes de cada set, em ordem, com o placar parcial. "Marcar como lançado na LBB" grava `status: 'posted'`, e o admin pode desmarcar.
@@ -290,6 +291,9 @@ Registrados para que nenhuma implementação piore estes pontos sem perceber. Co
 - Firebase: projeto `beybladerp-813c1`, Firestore em `southamerica-east1`, app Android `com.lrb.beybladerp`.
 - Usuário identificado por `users/{email}`, como no ForgeBase.
 - Foto do Google baixada e salva em base64 no primeiro acesso, se o usuário quiser.
+- O admin pode editar (inclusive encerrado) e excluir torneios. A exclusão apaga `players` e `reports` pelo app, em batches, com o torneio por último; não há lixeira.
+- Admin pode excluir reports pelas regras, mas o app só usa isso ao excluir o torneio. Report individual continua sem edição nem exclusão.
+- Cada set encerrado (exceto o que fecha o match) pede confirmação do vencedor ("Confirmar" ou "Corrigir"); o resumo do fim de partida faz esse papel no último set.
 
 ### Em aberto
 1. **Plataformas**: só Android?
