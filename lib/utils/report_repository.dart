@@ -41,6 +41,7 @@ class ReportRepository {
     required String judgeEmail,
     required String judgeName,
     required MatchState state,
+    ReportDeckCheck? deckCheck,
   }) => _reports(tournamentId).add({
     'round': round,
     'player1': {'player_id': player1.id, 'name': player1.name},
@@ -52,6 +53,7 @@ class ReportRepository {
     'sets_won': {'p1': state.setsWonP1, 'p2': state.setsWonP2},
     'winner': state.winner,
     'status': 'new',
+    if (deckCheck != null) 'deck_check': deckCheck.toMap(),
     'created_at': FieldValue.serverTimestamp(),
   });
 

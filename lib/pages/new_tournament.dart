@@ -7,6 +7,7 @@ import '../components/lrb_text_field.dart';
 import '../components/page_title.dart';
 import '../components/status_pill.dart';
 import '../models/tournament.dart';
+import '../theme.dart';
 import '../utils/auth_service.dart';
 import '../utils/feedback.dart';
 import '../utils/formatters.dart';
@@ -32,6 +33,7 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
   final _rounds = TextEditingController();
   DateTime? _day;
   TimeOfDay? _hour;
+  bool _deckCheck = false;
   bool _busy = false;
   bool _loaded = false;
 
@@ -46,6 +48,7 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
     _location.text = tournament.location;
     _url.text = tournament.lbbUrl;
     _rounds.text = tournament.swissRounds?.toString() ?? '';
+    _deckCheck = tournament.deckCheck;
     _day = tournament.date;
     _hour = TimeOfDay.fromDateTime(tournament.date);
     _date.text = formatFullDate(tournament.date);
@@ -115,6 +118,7 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
           location: _location.text.trim(),
           lbbUrl: _url.text.trim(),
           swissRounds: int.tryParse(_rounds.text.trim()),
+          deckCheck: _deckCheck,
         );
         if (!mounted) return;
         final navigator = Navigator.of(context);
@@ -128,6 +132,7 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
         location: _location.text.trim(),
         lbbUrl: _url.text.trim(),
         swissRounds: int.tryParse(_rounds.text.trim()),
+        deckCheck: _deckCheck,
         createdBy: AuthService().currentEmail,
       );
       if (!mounted) return;
@@ -246,6 +251,11 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
                         : 'Use um número de 1 a 15.';
                   },
                 ),
+                const SizedBox(height: 14),
+                _DeckCheckCard(
+                  value: _deckCheck,
+                  onChanged: (value) => setState(() => _deckCheck = value),
+                ),
                 const SizedBox(height: 20),
                 PrimaryButton(
                   label:
@@ -260,4 +270,46 @@ class _NewTournamentPageState extends State<NewTournamentPage> {
       ),
     );
   }
+}
+
+class _DeckCheckCard extends StatelessWidget {
+  const _DeckCheckCard({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+    decoration: BoxDecoration(
+      color: LrbColors.white,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(
+        color: value ? LrbColors.petrol : LrbColors.border,
+        width: 1.5,
+      ),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('DECK CHECK', style: LrbText.label()),
+              const SizedBox(height: 4),
+              Text(
+                'Ao adicionar um jogador, o admin registra o deck dele. No report, o juiz confere os decks dos dois.',
+                style: LrbText.body(12, color: LrbColors.muted, height: 1.35),
+              ),
+            ],
+          ),
+        ),
+        Switch(
+          value: value,
+          onChanged: onChanged,
+          activeTrackColor: LrbColors.petrol,
+        ),
+      ],
+    ),
+  );
 }

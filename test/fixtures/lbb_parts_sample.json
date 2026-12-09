@@ -1,0 +1,170 @@
+{
+ "data": [
+  {
+   "id": "0bAetWSSOUc7np7m5pJ0",
+   "name": "Seize Jaguar",
+   "category": "Blades UX Expand",
+   "line": "UX Expand",
+   "published": true,
+   "incompatibleWith": [
+    "SF8kQN0nwIRTqhmutMeJ",
+    "sj7MLGEigIOW16mkoUsl"
+   ],
+   "blocksCategory": ""
+  },
+  {
+   "id": "4lob369tVDgb1960i9fO",
+   "name": "Gear Flat",
+   "category": "Bits",
+   "line": "Universal",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "6CuDbWCtI5YcKkqEChne",
+   "name": "3-60",
+   "category": "Ratchets",
+   "line": "Universal",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "93HxnLdpnYGQnYMnBRcB",
+   "name": "Operate",
+   "category": "Drivers"
+  },
+  {
+   "id": "FOsqqrh7aOqtCV8Z08Xu",
+   "name": "Dran",
+   "category": "Lock Chip",
+   "line": "Universal",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "Qc9cKmqaXOstI1P39oZJ",
+   "name": "BT-PRD-077602-01",
+   "category": "Bits",
+   "line": "Universal",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "RCuA2pnU7qxC6iII4lEN",
+   "name": "Gravity",
+   "category": "Assist Blade",
+   "line": "Universal",
+   "published": true,
+   "incompatibleWith": [
+    "lUa1qpjx4QupDmqUIsQa"
+   ],
+   "blocksCategory": ""
+  },
+  {
+   "id": "SF8kQN0nwIRTqhmutMeJ",
+   "name": "Operate",
+   "category": "Ratchet Integrated Bit",
+   "line": "Universal"
+  },
+  {
+   "id": "UnHg74EyLAhEAuKiWe9e",
+   "name": "Pegasus",
+   "category": "Lock Chip",
+   "line": "Universal",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "YuhFAzA896dNzSgSYz7J",
+   "name": "Wizard Rod",
+   "category": "Blades UX",
+   "line": "UX",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "dpVLQuUhP4B2qrTCvPUc",
+   "name": "Dran Sword",
+   "category": "Blades BX",
+   "line": "BX",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "eFVyQYPxrRCJnm9PNlQG",
+   "name": "Cutter Shinobi",
+   "category": "Blades UX Expand",
+   "line": "UX Expand",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": "Ratchet Integrated Bit"
+  },
+  {
+   "id": "gSmqmNQpijDKVUl7Wibu",
+   "name": "Flat",
+   "category": "Bits",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "lUa1qpjx4QupDmqUIsQa",
+   "name": "Eclipse",
+   "category": "Main Blades CX"
+  },
+  {
+   "id": "mnAfQtGRpXLYQtaNM8Lm",
+   "name": "Hells Nether",
+   "category": "Blades UX Expand",
+   "line": "UX Expand",
+   "published": true,
+   "incompatibleWith": [
+    "sj7MLGEigIOW16mkoUsl",
+    "SF8kQN0nwIRTqhmutMeJ"
+   ],
+   "blocksCategory": "Ratchets"
+  },
+  {
+   "id": "sj7MLGEigIOW16mkoUsl",
+   "name": "Turbo",
+   "category": "Ratchet Integrated Bit",
+   "line": "Universal",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "tumyOIN3WUE9g0uGvbOa",
+   "name": "Blast",
+   "category": "Main Blades CX",
+   "line": "CX",
+   "published": true,
+   "incompatibleWith": [],
+   "blocksCategory": ""
+  },
+  {
+   "id": "0MTzpSdPo3fhI8ZbuKMh",
+   "name": "General Grievous",
+   "category": "Blades Collabs"
+  },
+  {
+   "id": "unp1",
+   "name": "Peça Oculta",
+   "category": "Bits",
+   "published": false
+  },
+  {
+   "id": "dup1",
+   "name": " flat ",
+   "category": "Bits",
+   "line": "Basic"
+  }
+ ]
+}

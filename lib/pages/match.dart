@@ -93,6 +93,7 @@ class _MatchPageState extends State<MatchPage> {
         judgeEmail: _args.judgeEmail,
         judgeName: _args.judgeName,
         state: state,
+        deckCheck: _args.deckCheck,
       );
       navigator.popUntil(ModalRoute.withName('/tournament'));
       messenger

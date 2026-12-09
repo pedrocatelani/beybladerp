@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../components/bottom_action_bar.dart';
 import '../components/current_user_builder.dart';
+import '../components/deck_summary.dart';
 import '../components/lrb_button.dart';
 import '../components/lrb_nav_bar.dart';
 import '../components/status_pill.dart';
+import '../models/player.dart';
 import '../models/report.dart';
 import '../theme.dart';
 import '../utils/feedback.dart';
@@ -96,6 +98,22 @@ class _ReportPageState extends State<ReportPage> {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
                         children: [
+                          if (report.deckCheck != null)
+                            _DeckCheckNotice(
+                              report: report,
+                              isAdmin: adminEmail != null,
+                              onRedo:
+                                  (player) => Navigator.pushNamed(
+                                    context,
+                                    '/tournament/deck',
+                                    arguments: DeckArgs(
+                                      tournamentId: widget.args.tournamentId,
+                                      tournamentName:
+                                          widget.args.tournamentName,
+                                      player: player,
+                                    ),
+                                  ),
+                            ),
                           for (final (index, set) in report.state.sets.indexed)
                             _SetCard(
                               report: report,
@@ -313,6 +331,94 @@ class _SetCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _DeckCheckNotice extends StatelessWidget {
+  const _DeckCheckNotice({
+    required this.report,
+    required this.isAdmin,
+    required this.onRedo,
+  });
+
+  final Report report;
+  final bool isAdmin;
+  final ValueChanged<Player> onRedo;
+
+  @override
+  Widget build(BuildContext context) {
+    final check = report.deckCheck!;
+    final entries = [
+      (report.player1, report.player1Id, check.p1),
+      (report.player2, report.player2Id, check.p2),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (name, id, data) in entries)
+          if (data.flagged)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFBE9E7),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: LrbColors.error, width: 1.5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Deck divergente: $name. ',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const TextSpan(
+                          text:
+                              'O juiz marcou que o deck usado é diferente do registrado.',
+                        ),
+                      ],
+                    ),
+                    style: LrbText.body(
+                      13,
+                      color: const Color(0xFF8C1D18),
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'DECK REGISTRADO DE ${name.toUpperCase()}',
+                    style: LrbText.label(color: LrbColors.muted, size: 10),
+                  ),
+                  const SizedBox(height: 8),
+                  DeckSummary(beys: data.deck),
+                  if (isAdmin && id.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    OutlineActionButton(
+                      label: 'Refazer deck check de $name',
+                      onPressed:
+                          () =>
+                              onRedo(Player(id: id, name: name, userEmail: '')),
+                      color: LrbColors.error,
+                      height: 44,
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                '$name: deck conferido pelo juiz, sem divergência.',
+                style: LrbText.body(13, color: LrbColors.muted),
+              ),
+            ),
+      ],
     );
   }
 }

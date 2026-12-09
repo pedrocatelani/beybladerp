@@ -13,6 +13,7 @@ import '../models/tournament.dart';
 import '../theme.dart';
 import '../utils/auth_service.dart';
 import '../utils/feedback.dart';
+import '../utils/route_args.dart';
 import '../utils/tournament_repository.dart';
 import '../utils/user_repository.dart';
 
@@ -94,7 +95,7 @@ class _AddPlayersPageState extends State<AddPlayersPage> {
     if (!_adding.add(key)) return;
     setState(() {});
     try {
-      await _tournaments.addPlayer(
+      final playerId = await _tournaments.addPlayer(
         widget.tournament.id,
         name: name,
         userEmail: email,
@@ -104,6 +105,17 @@ class _AddPlayersPageState extends State<AddPlayersPage> {
       if (email.isEmpty) {
         _search.clear();
         _onChanged('');
+      }
+      if (widget.tournament.deckCheck) {
+        await Navigator.pushNamed(
+          context,
+          '/tournament/deck',
+          arguments: DeckArgs(
+            tournamentId: widget.tournament.id,
+            tournamentName: widget.tournament.name,
+            player: Player(id: playerId, name: name, userEmail: email),
+          ),
+        );
       }
     } catch (_) {
       if (mounted) {

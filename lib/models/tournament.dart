@@ -12,6 +12,7 @@ class Tournament {
     required this.swissRounds,
     required this.playerCount,
     required this.isOpen,
+    this.deckCheck = false,
   });
 
   final String id;
@@ -22,6 +23,7 @@ class Tournament {
   final int? swissRounds;
   final int playerCount;
   final bool isOpen;
+  final bool deckCheck;
 
   factory Tournament.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data() ?? {};
@@ -34,6 +36,7 @@ class Tournament {
       swissRounds: (data['swiss_rounds'] as num?)?.toInt(),
       playerCount: (data['player_count'] as num?)?.toInt() ?? 0,
       isOpen: data['status'] != 'closed',
+      deckCheck: data['deck_check'] == true,
     );
   }
 
