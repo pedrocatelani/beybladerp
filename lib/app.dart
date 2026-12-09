@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'models/tournament.dart';
 import 'pages/add_players.dart';
 import 'pages/complete_profile.dart';
+import 'pages/deck.dart';
 import 'pages/login.dart';
 import 'pages/match.dart';
 import 'pages/new_report.dart';
@@ -56,6 +57,7 @@ Route<dynamic>? _onGenerateRoute(RouteSettings settings) {
     '/tournament/players' when args is Tournament => AddPlayersPage(
       tournament: args,
     ),
+    '/tournament/deck' when args is DeckArgs => DeckPage(args: args),
     '/report/new' when args is NewReportArgs => NewReportPage(args: args),
     '/match' when args is MatchArgs => MatchPage(args: args),
     '/report' when args is ReportArgs => ReportPage(args: args),

@@ -35,6 +35,11 @@ service cloud.firestore {
       allow delete: if signedIn() && myEmail() == userEmail;
     }
 
+    match /catalog/{docId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
     match /tournaments/{tournamentId} {
       function tournamentOpen() {
         return get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.status == 'open';
@@ -42,7 +47,7 @@ service cloud.firestore {
 
       allow read: if signedIn();
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['name', 'date', 'location', 'lbb_url', 'swiss_rounds', 'player_count', 'status', 'created_by', 'created_at'])
+        && request.resource.data.keys().hasOnly(['name', 'date', 'location', 'lbb_url', 'swiss_rounds', 'deck_check', 'player_count', 'status', 'created_by', 'created_at'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.date is timestamp
@@ -52,7 +57,7 @@ service cloud.firestore {
         && request.resource.data.created_by == myEmail()
         && request.resource.data.created_at == request.time;
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'date', 'location', 'lbb_url', 'swiss_rounds', 'player_count', 'status', 'closed_at', 'closed_by'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'date', 'location', 'lbb_url', 'swiss_rounds', 'deck_check', 'player_count', 'status', 'closed_at', 'closed_by'])
         && request.resource.data.status in ['open', 'closed'];
       allow delete: if isAdmin();
 
@@ -69,11 +74,23 @@ service cloud.firestore {
         allow update: if false;
       }
 
+      match /decks/{playerId} {
+        allow read: if isAdmin();
+        allow get: if signedIn() && tournamentOpen();
+        allow create, update: if isAdmin()
+          && request.resource.data.keys().hasOnly(['beys', 'updated_by', 'updated_at'])
+          && request.resource.data.beys is list
+          && request.resource.data.beys.size() == 3
+          && request.resource.data.updated_by == myEmail()
+          && request.resource.data.updated_at == request.time;
+        allow delete: if isAdmin();
+      }
+
       match /reports/{reportId} {
         allow read: if isAdmin();
         allow create: if signedIn()
           && tournamentOpen()
-          && request.resource.data.keys().hasOnly(['round', 'player1', 'player2', 'judge_email', 'judge_name', 'events', 'sets', 'sets_won', 'winner', 'status', 'created_at'])
+          && request.resource.data.keys().hasOnly(['round', 'player1', 'player2', 'judge_email', 'judge_name', 'events', 'sets', 'sets_won', 'winner', 'status', 'deck_check', 'created_at'])
           && request.resource.data.judge_email == myEmail()
           && request.resource.data.status == 'new'
           && request.resource.data.round is int
@@ -83,6 +100,7 @@ service cloud.firestore {
           && request.resource.data.events.size() > 0
           && request.resource.data.events.size() <= 60
           && request.resource.data.player1.player_id != request.resource.data.player2.player_id
+          && (!('deck_check' in request.resource.data) || request.resource.data.deck_check is map)
           && request.resource.data.created_at == request.time;
         allow update: if isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'posted_by', 'posted_at'])

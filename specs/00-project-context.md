@@ -12,7 +12,8 @@ O BeybladeRP é um app de apoio da **LRB (Liga Riopretense de Beyblade)** para a
 
 - **Torneios**: o admin cria o torneio com o **link da LBB**, que fica visível na tela do torneio. Todos os usuários veem a lista de torneios.
 - **Match report**: dentro do torneio, qualquer usuário pode iniciar o report de uma partida. Ele escolhe os dois jogadores e a rodada do suíço e marca os finishes num placar. O report enviado chega **só para os admins**.
-- **Check-in / Deck-check**: planejado, ainda sem definição.
+- **Deck check**: [spec 03](03-deck-check.md), implementada (aguardando revisão do dev). O admin registra o deck de 3 beys de cada jogador e o juiz confere no report.
+- **Check-in**: planejado, ainda sem definição.
 
 As chaves (pareamentos do suíço) são feitas na plataforma da **LBB**. O app não gera chaves: ele só auxilia e registra os reports, e o admin lança os resultados na LBB.
 
@@ -21,7 +22,7 @@ As chaves (pareamentos do suíço) são feitas na plataforma da **LBB**. O app n
 | BeybladeRP | Este app | |
 | Firebase | Projeto `beybladerp-813c1`. Usa Firestore e Auth | https://console.firebase.google.com/project/beybladerp-813c1/overview |
 | LBB | Plataforma onde ficam as chaves e os resultados oficiais dos torneios | _(URL a preencher)_ |
-| Protótipos | Canvas no claude.ai com acesso, perfil, marca (3 logos e splash), torneios e match report | https://claude.ai/artifact/JBhk9TT7RWj39pCQQFFixm |
+| Protótipos | Canvas no claude.ai com acesso, perfil, marca (3 logos e splash), torneios, match report e deck check | https://claude.ai/artifact/JBhk9TT7RWj39pCQQFFixm |
 | ForgeBase | Projeto irmão, que serve de referência para estrutura, autenticação e foto de perfil | `../forgebase` |
 
 ---
@@ -43,7 +44,9 @@ As chaves (pareamentos do suíço) são feitas na plataforma da **LBB**. O app n
 | **Report** | Registro de uma partida, com rodada, jogadores, juiz e a sequência de finishes | `tournaments/{id}/reports` |
 | **Lançado** | Status do report depois que o admin passou o resultado para a LBB | `reports.status` |
 | **Check-in** | Confirmação de presença do jogador no torneio | _(a definir)_ |
-| **Deck-check** | Conferência do deck do jogador (beys e peças) | _(a definir)_ |
+| **Deck** | Conjunto de exatamente 3 beys completos de um jogador, sem peça repetida e sem ordem | `tournaments/{id}/decks/{playerId}` |
+| **Deck check** | Conferência do deck: o admin registra e o juiz confere no report. Ligado por torneio | `tournaments.deck_check`, `reports.deck_check` |
+| **Tipo de bey** | BX, UX, CX, BX+, UX+ ou CX+. Define as peças do bey (ver spec 03). Turbo e Operate são ratchets integradas com bit | `BeyLine` em `models/deck.dart` |
 
 ---
 
@@ -69,16 +72,19 @@ lib/
   firebase_options.dart      Gerado pelo flutterfire
   pages/                     Uma tela por arquivo
   components/                Widgets reutilizáveis (tabela abaixo)
-  models/                    AppUser, Tournament (com fase), Player, Report
+  models/                    AppUser, Tournament (com fase), Player, Report (com deck_check),
+                             Deck/Bey/BeyLine/DeckSlot, CatalogPart/PartCatalog
   utils/                     auth_service, user/tournament/report_repository,
                              photo_service (base64), match_score (placar puro),
+                             deck_rules (validação do deck, pura), deck_repository,
+                             catalog_repository (baixa e filtra o catálogo da LBB, cache no Firestore),
                              formatters, feedback (SnackBar, confirmação, erros do Auth),
                              route_args
 assets/
   lrb_logo.png               Logo da LRB (círculo verde-petróleo)
   brand/                     Logo C: ícone, splash, logo_light e logo_dark
 specs/                       Specs de features e este documento
-test/                        Testes (match_score_test.dart)
+test/                        Testes (match_score_test.dart, deck_rules_test.dart e fixtures/)
 tool/                        Scripts auxiliares (tool/brand gera os assets da marca)
 ```
 
@@ -90,13 +96,14 @@ tool/                        Scripts auxiliares (tool/brand gera os assets da ma
 | `/register` | `RegisterPage` | Nome, e-mail, senha e confirmação, ou "Cadastrar com Google" |
 | `/complete-profile` | `CompleteProfilePage` | Primeiro acesso com Google, sem documento em `users`: confirma o nome e se quer usar a foto do Google |
 | `/tournaments` | `TournamentsPage` | Rota inicial com usuário logado. Lista dividida em Acontecendo, Próximos e Encerrados. O botão "Novo torneio" só aparece para admin |
-| `/tournament/new` | `NewTournamentPage` | Só admin. Nome, data, horário, local, link da LBB e número de rodadas do suíço (opcional) |
+| `/tournament/new` | `NewTournamentPage` | Só admin. Nome, data, horário, local, link da LBB, número de rodadas do suíço (opcional) e switch "Deck check" |
 | `/tournament` | `TournamentPage` | Recebe o ID. Cabeçalho com o link da LBB, aba **Jogadores** e aba **Reports** (só admin, com filtros Todos/Novos/Lançados). Botão fixo "Iniciar report de match". Menu "⋮" do admin: editar, encerrar/reabrir e excluir torneio |
 | `/tournament/edit` | `NewTournamentPage` (modo edição) | Só admin. Recebe o `Tournament`; campos preenchidos, "Salvar alterações" |
 | `/tournament/players` | `AddPlayersPage` | Só admin. Busca contas do app ou adiciona jogador sem conta pelo nome |
-| `/report/new` | `NewReportPage` | Jogador 1 (com atalho "Sou eu"), jogador 2 e rodada do suíço. Mostra quem será o juiz |
+| `/tournament/deck` | `DeckPage` | Só admin. Recebe `DeckArgs` (torneio e jogador). 3 cartões de bey, escolha de tipo e peças, "Atualizar catálogo" e "Salvar deck" |
+| `/report/new` | `NewReportPage` | Jogador 1 (com atalho "Sou eu"), jogador 2 e rodada do suíço. Mostra quem será o juiz. Com deck check, mostra o deck de cada jogador, o checkbox "Deck diferente do registrado" e bloqueia jogador sem deck |
 | `/match` | `MatchPage` | Placar: 4 botões de finish por jogador, "Desfazer último ponto", últimos finishes e, ao final, "Enviar report" |
-| `/report` | `ReportPage` | Só admin. Resumo e sequência de finishes por set. Botão "Marcar como lançado na LBB" |
+| `/report` | `ReportPage` | Só admin. Resumo e sequência de finishes por set. Aviso de deck divergente com "Refazer deck check de <nome>". Botão "Marcar como lançado na LBB" |
 | `/profile` | `ProfilePage` | Foto (com botão de câmera), nome, e-mail, dados da conta, "Trocar foto" e "Sair" |
 
 A navbar flutuante tem 2 abas: **Torneios** e **Perfil**. Check-in/deck-check vai entrar quando for definido.
@@ -113,14 +120,16 @@ A navbar flutuante tem 2 abas: **Torneios** e **Perfil**. Check-in/deck-check va
 | `LrbNavBar`, `LrbNavScaffold`, `BackChevron` | `lrb_nav_bar.dart` | Navbar flutuante (Torneios e Perfil) e seta de voltar |
 | `UserAvatar` | `user_avatar.dart` | Foto base64 ou iniciais, com anel dourado opcional |
 | `PlayerAvatar` | `player_avatar.dart` | Avatar de um jogador do torneio: busca a foto em `users/{user_email}` (cache em memória por e-mail, limpo ao trocar a própria foto); jogador sem conta mostra as iniciais |
-| `StatusPill` | `status_pill.dart` | Selos HOJE, ADMIN, NOVO, LANÇADO, ENCERRADO |
+| `StatusPill` | `status_pill.dart` | Selos HOJE, ADMIN, NOVO, LANÇADO, ENCERRADO, DECK CHECK, DECK OK, SEM DECK, REFAZER, DECK DIVERGENTE |
 | `BrandMark`, `BrandHeader` | `brand_mark.dart` | Logo C (claro/escuro), selo redondo `lrb_logo.png` e cabeçalho verde-petróleo |
 | `AuthFooter` | `auth_footer.dart` | Rodapé escuro do login, cadastro e completar cadastro |
 | `CurrentUserBuilder` | `current_user_builder.dart` | Stream do `users/{email}` logado (nome, foto, `is_admin`) |
 | `TournamentCard` | `tournament_card.dart` | Cartão da lista de torneios |
-| `PlayersList` | `players_list.dart` | Jogadores do torneio, com remoção para admin |
+| `PlayersList` | `players_list.dart` | Jogadores do torneio, com remoção para admin. Com deck check (admin): resumo com deck/sem deck/refazer, selo por jogador e toque para registrar o deck |
 | `ReportsList` | `reports_list.dart` | Filtros e cartões de reports (admin) |
 | `pickPlayer` | `player_picker_sheet.dart` | Folha de busca de jogador do torneio |
+| `pickPart` | `part_picker_sheet.dart` | Folha de escolha de peça do deck: busca, desabilitadas "No Bey N" e "Incompatível com <peça>", seção "Integrados com bit" e texto livre |
+| `DeckSummary` | `deck_summary.dart` | Deck em linhas compactas (tipo + peças), no novo report e no report |
 | `MatchTopBar`, `ScoreBoard`, `FinishButtons`, `RecentFinishes`, `MatchSummarySheet` | `match_widgets.dart` | Peças da tela da partida |
 
 ---|---|
@@ -153,6 +162,7 @@ Segue o padrão do ForgeBase: o ID do documento é o e-mail do token, em minúsc
 | `location` | string | Local |
 | `lbb_url` | string | Link do torneio na LBB |
 | `swiss_rounds` | number (opcional) | Número de rodadas do suíço. Define os botões de rodada do report; sem ele, o report pede o número |
+| `deck_check` | bool | Deck check ligado (padrão `false`). Desligar não apaga os decks |
 | `player_count` | number | Contador de jogadores, mantido junto com a subcoleção |
 | `status` | string | `open` \| `closed`. Só o admin encerra (e pode reabrir). Torneio encerrado não aceita reports |
 | `closed_at`, `closed_by` | timestamp, string | Preenchidos ao encerrar (`closed_by` = e-mail do admin; voltam a `null` ao reabrir) |
@@ -168,6 +178,20 @@ Segue o padrão do ForgeBase: o ID do documento é o e-mail do token, em minúsc
 | `added_by` | string | E-mail do admin |
 | `added_at` | timestamp | |
 
+### `tournaments/{id}/decks/{playerId}`
+
+O ID é o do documento do jogador. Fica fora de `players` porque a lista de jogadores é lida por todos o tempo todo.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `beys` | array (sempre 3) | `[{line: 'BX'\|'UX'\|'CX'\|'BX+'\|'UX+'\|'CX+', parts: {blade?, lock_chip?, main_blade?, over_blade?, metal_blade?, assist_blade?, ratchet?, bit?: {id: string\|null, name}}, integrated: bool}]`. `integrated` = ratchet e bit são a mesma peça (Turbo/Operate) |
+| `updated_by` | string | E-mail do admin |
+| `updated_at` | timestamp | Limpa o selo REFAZER ao ser regravado |
+
+### `catalog/beyblade_x`
+
+Cache do catálogo da LBB (um documento, ~20 KB): `{parts: [{id, name, slot, incompatible_with?, blocks_category?}], source_url, updated_at, updated_by}`. `slot` é a chave de `CatalogSlot` (`blade_bx`, `blade_ux`, `blade_bx_expand`, `blade_ux_expand`, `blade_collab`, `lock_chip`, `main_blade`, `over_blade`, `metal_blade`, `assist_blade`, `ratchet`, `bit`, `ratchet_bit`). Gravado só por admin, em "Atualizar catálogo".
+
 ### `tournaments/{id}/reports/{id automático}`
 
 | Campo | Tipo | Descrição |
@@ -179,6 +203,7 @@ Segue o padrão do ForgeBase: o ID do documento é o e-mail do token, em minúsc
 | `sets` | array | Placar final de cada set: `[{p1, p2}]` |
 | `sets_won` | map | `{p1, p2}`. 2–0 ou 2–1 |
 | `winner` | number | `1` ou `2` |
+| `deck_check` | map (opcional) | Só com deck check: `{p1: {flagged, deck}, p2: {flagged, deck}}`. `deck` é cópia dos 3 beys no momento do report |
 | `status` | string | `new` \| `posted` (lançado na LBB) |
 | `posted_by`, `posted_at` | string, timestamp | Preenchidos ao marcar como lançado (`posted_by` = e-mail do admin; voltam a `null` ao desmarcar) |
 | `created_at` | timestamp | `serverTimestamp()` |
@@ -191,6 +216,8 @@ Em `firestore.rules`. Resumo:
 |---|---|
 | `users/{email}` | Leitura por qualquer usuário autenticado (a busca de jogadores precisa de nome e e-mail). Criação e atualização só pelo dono, com os campos restritos; `is_admin` nunca é gravado pelo app. Exclusão pelo dono |
 | `tournaments/{id}` e `players` | Leitura por qualquer usuário autenticado. Escrita e exclusão só por admin |
+| `decks` | Admin lê (inclusive `list`), grava e exclui. Usuário logado só faz `get` (sem `list`) e só com o torneio aberto. Limite: as regras não sabem se o usuário está no report, então a restrição "só durante o report" é do app |
+| `catalog` | Leitura por usuário autenticado; escrita só por admin |
 | `reports` | Criação por qualquer usuário autenticado, com `judge_email` igual ao token e `status: 'new'`. Leitura só por admin. Atualização só por admin e só de `status`, `posted_by` e `posted_at`. Exclusão só por admin (usada ao excluir o torneio) |
 | Qualquer outro caminho | Negado |
 
@@ -202,6 +229,7 @@ Ponto de atenção: com leitura aberta de `users`, a foto em base64 também fica
 
 - **Google Sign-In**: exige o provedor Google ativo no Firebase Auth, o SHA-1 e o SHA-256 do keystore cadastrados no app Android e o `google-services.json` com `oauth_client` preenchido (ver a spec 07 do ForgeBase).
 - **LBB**: só o link é guardado e aberto com `url_launcher`. Não há integração por API.
+- **Catálogo da LBB**: `GET https://lbboficial.com/api/catalog/parts` (público, sem contrato, ~930 KB, pacote `http`). O botão "Atualizar catálogo" (admin, tela do deck) baixa, filtra as 13 categorias da geração X (`published != false`, sem repetir nome por categoria, ignorando o bit `BT-PRD-077602-01`; hoje 297 peças) e grava em `catalog/beyblade_x`. O app nunca depende da LBB no ar durante o torneio. `/api/catalog/products` não é usado. Não é API oficial: pedir autorização à LBB (inclusive para as imagens, que o app não usa).
 
 ---
 
@@ -220,7 +248,14 @@ Ponto de atenção: com leitura aberta de `users`, a foto em base64 também fica
    4. Quem vence **2 sets** vence o match. Os botões de ponto travam e aparece o resumo (não dispensável) com "Enviar report" e "Corrigir", que faz o papel da confirmação do último set.
    5. "Desfazer último ponto" remove o último finish, inclusive o que fechou um set ou o match. O placar é sempre recalculado a partir da lista de eventos.
    6. O report fica só no aparelho até "Enviar report". Só depois disso ele é gravado em `reports` com `status: 'new'`.
-8. **Reports** (admin): aba Reports do torneio, com filtros Todos/Novos/Lançados e um selo com os novos. Cada item mostra a rodada, os jogadores, o placar em sets, o juiz e o horário. Ao abrir, mostra os finishes de cada set, em ordem, com o placar parcial. "Marcar como lançado na LBB" grava `status: 'posted'`, e o admin pode desmarcar.
+8. **Deck check** (torneio com `deck_check`):
+   1. O admin liga o switch ao criar/editar o torneio. O cabeçalho mostra o selo DECK CHECK.
+   2. Ao adicionar um jogador, abre `/tournament/deck`; "Voltar" sem salvar deixa o jogador sem deck. Na aba Jogadores, o admin toca num jogador para registrar/editar.
+   3. Cada bey tem um tipo (BX, UX, CX, BX+, UX+, CX+); trocar o tipo mantém as peças dos slots em comum, menos a Blade. Turbo/Operate preenchem Ratchet e Bit. "Salvar deck" só com 3 beys completos, sem peça repetida e sem incompatibilidade (`utils/deck_rules.dart`).
+   4. No novo report, o app busca (`get`) o deck de cada jogador escolhido. Jogador sem deck bloqueia "Começar partida" (admin tem o atalho "Registrar deck"). "Deck diferente do registrado" não bloqueia e vai em `reports.deck_check` com cópia do deck.
+   5. Aba Jogadores (admin): DECK OK, SEM DECK ou REFAZER (existe report criado depois de `deck.updated_at` marcando o jogador). Salvar o deck de novo limpa o selo. O report mostra o aviso e "Refazer deck check de <nome>".
+   6. Remover o jogador apaga o deck no mesmo batch; excluir o torneio apaga `decks` também.
+9. **Reports** (admin): aba Reports do torneio, com filtros Todos/Novos/Lançados e um selo com os novos. Cada item mostra a rodada, os jogadores, o placar em sets, o juiz e o horário. Ao abrir, mostra os finishes de cada set, em ordem, com o placar parcial. "Marcar como lançado na LBB" grava `status: 'posted'`, e o admin pode desmarcar.
 
 ---
 
@@ -268,6 +303,8 @@ Registrados para que nenhuma implementação piore estes pontos sem perceber. Co
 |---|---|---|
 | 1 | Foto de perfil em base64 dentro do documento (limite de 1 MiB do Firestore), herdado do padrão do ForgeBase | `users.user_image` |
 | 2 | Report em andamento fica só na memória: se o app fechar no meio da partida, ele se perde | `MatchPage` |
+| 3 | Deck legível pela API por qualquer usuário logado que conheça o ID do jogador, com o torneio aberto (as regras não sabem quem é o juiz). Fechar exige Cloud Function (plano Blaze) | `decks` |
+| 4 | API da LBB não é oficial e pode mudar. Cache no Firestore e texto livre mantêm o app funcionando | `catalog` |
 
 ---
 
@@ -297,4 +334,11 @@ Registrados para que nenhuma implementação piore estes pontos sem perceber. Co
 
 ### Em aberto
 1. **Plataformas**: só Android?
-2. **Check-in / deck-check**: a definir.
+2. **Check-in**: a definir.
+3. **Deck check**: implementado (spec 03). Falta só a conversa com a LBB sobre o uso da API e das imagens.
+
+### Decididas (2026-12-09, deck check)
+- Deck check ligado por torneio. Deck de 3 beys sem ordem; peça repetida (por papel e nome normalizado, Lock Chip incluso, mesma peça em outra cor) é erro; regras de compatibilidade da LBB valem dentro do bey, nos dois sentidos.
+- Jogador pode ser adicionado sem deck, mas sem deck não começa partida. Divergência marcada não bloqueia.
+- Decks em subcoleção própria (`decks`), baixados só quando necessários; REFAZER é calculado no app a partir de decks e reports.
+- Catálogo da LBB em cache no Firestore, com texto livre para peças fora dele.

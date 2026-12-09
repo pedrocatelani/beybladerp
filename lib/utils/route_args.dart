@@ -1,4 +1,5 @@
 import '../models/player.dart';
+import '../models/report.dart';
 import '../models/tournament.dart';
 
 class NewReportArgs {
@@ -16,6 +17,7 @@ class MatchArgs {
     required this.player2,
     required this.judgeEmail,
     required this.judgeName,
+    this.deckCheck,
   });
 
   final Tournament tournament;
@@ -24,6 +26,7 @@ class MatchArgs {
   final Player player2;
   final String judgeEmail;
   final String judgeName;
+  final ReportDeckCheck? deckCheck;
 }
 
 class ReportArgs {
@@ -36,4 +39,16 @@ class ReportArgs {
   final String tournamentId;
   final String tournamentName;
   final String reportId;
+}
+
+class DeckArgs {
+  const DeckArgs({
+    required this.tournamentId,
+    required this.tournamentName,
+    required this.player,
+  });
+
+  final String tournamentId;
+  final String tournamentName;
+  final Player player;
 }

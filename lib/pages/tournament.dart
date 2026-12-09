@@ -9,9 +9,13 @@ import '../components/players_list.dart';
 import '../components/reports_list.dart';
 import '../components/status_pill.dart';
 import '../models/app_user.dart';
+import '../models/deck.dart';
 import '../models/player.dart';
+import '../models/report.dart';
 import '../models/tournament.dart';
 import '../theme.dart';
+import '../utils/deck_repository.dart';
+import '../utils/deck_rules.dart';
 import '../utils/feedback.dart';
 import '../utils/formatters.dart';
 import '../utils/report_repository.dart';
@@ -30,6 +34,7 @@ class TournamentPage extends StatefulWidget {
 class _TournamentPageState extends State<TournamentPage> {
   final _repository = TournamentRepository();
   final _reports = ReportRepository();
+  final _decks = DeckRepository();
   late final Stream<Tournament?> _tournament = _repository.watch(
     widget.tournamentId,
   );
@@ -37,6 +42,12 @@ class _TournamentPageState extends State<TournamentPage> {
     widget.tournamentId,
   );
   late final Stream<int> _newCount = _reports.watchNewCount(
+    widget.tournamentId,
+  );
+  late final Stream<Map<String, Deck>> _deckStream = _decks.watchAll(
+    widget.tournamentId,
+  );
+  late final Stream<List<Report>> _allReports = _reports.watch(
     widget.tournamentId,
   );
   int _tab = 0;
@@ -97,7 +108,7 @@ class _TournamentPageState extends State<TournamentPage> {
       context,
       title: 'Excluir torneio?',
       message:
-          '${tournament.name} será excluído junto com os jogadores e todos os reports. Essa ação não pode ser desfeita.',
+          '${tournament.name} será excluído junto com os jogadores, os decks e todos os reports. Essa ação não pode ser desfeita.',
       confirmLabel: 'Excluir',
     );
     if (!confirmed || !mounted) return;
@@ -184,6 +195,36 @@ class _TournamentPageState extends State<TournamentPage> {
     );
   }
 
+  Widget _buildPlayers(
+    Tournament tournament,
+    List<Player> players,
+    bool isAdmin, {
+    Map<String, DeckStatus>? statuses,
+  }) => PlayersList(
+    players: players,
+    isAdmin: isAdmin,
+    deckStatuses: tournament.deckCheck && isAdmin ? statuses : null,
+    onAdd:
+        () => Navigator.pushNamed(
+          context,
+          '/tournament/players',
+          arguments: tournament,
+        ),
+    onOpenDeck:
+        tournament.deckCheck && isAdmin
+            ? (player) => Navigator.pushNamed(
+              context,
+              '/tournament/deck',
+              arguments: DeckArgs(
+                tournamentId: tournament.id,
+                tournamentName: tournament.name,
+                player: player,
+              ),
+            )
+            : null,
+    onRemove: _removePlayer,
+  );
+
   Widget _buildPage(Tournament tournament, AppUser? user) {
     final isAdmin = user?.isAdmin == true;
     final tab = isAdmin ? _tab : 0;
@@ -216,18 +257,33 @@ class _TournamentPageState extends State<TournamentPage> {
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(20, 14, 20, 24),
                   children: [
-                    if (tab == 0)
-                      PlayersList(
-                        players: players,
-                        isAdmin: isAdmin,
-                        onAdd:
-                            () => Navigator.pushNamed(
-                              context,
-                              '/tournament/players',
-                              arguments: tournament,
+                    if (tab == 0 && isAdmin && tournament.deckCheck)
+                      StreamBuilder<Map<String, Deck>>(
+                        stream: _deckStream,
+                        builder:
+                            (context, decks) => StreamBuilder<List<Report>>(
+                              stream: _allReports,
+                              builder:
+                                  (context, reports) => _buildPlayers(
+                                    tournament,
+                                    players,
+                                    isAdmin,
+                                    statuses:
+                                        decks.hasData && reports.hasData
+                                            ? {
+                                              for (final player in players)
+                                                player.id: deckStatusOf(
+                                                  player.id,
+                                                  decks.data![player.id],
+                                                  reports.data!,
+                                                ),
+                                            }
+                                            : null,
+                                  ),
                             ),
-                        onRemove: _removePlayer,
                       )
+                    else if (tab == 0)
+                      _buildPlayers(tournament, players, isAdmin)
                     else
                       StreamBuilder<int>(
                         stream: _newCount,
@@ -315,6 +371,10 @@ class _Header extends StatelessWidget {
                 child: const BackChevron(color: LrbColors.white),
               ),
               const Spacer(),
+              if (tournament.deckCheck) ...[
+                const StatusPill.deckCheck(),
+                const SizedBox(width: 6),
+              ],
               if (phase == TournamentPhase.today)
                 const StatusPill.todayOnDark(),
               if (phase == TournamentPhase.closed) const StatusPill.closed(),

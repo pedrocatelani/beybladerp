@@ -177,9 +177,18 @@ class _ReportCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('RODADA ${report.round}', style: LrbText.label()),
-                  report.isPosted
-                      ? const StatusPill.posted()
-                      : const StatusPill.isNew(),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (report.deckCheck?.anyFlagged == true) ...[
+                        const StatusPill.deckDiverged(),
+                        const SizedBox(width: 6),
+                      ],
+                      report.isPosted
+                          ? const StatusPill.posted()
+                          : const StatusPill.isNew(),
+                    ],
+                  ),
                 ],
               ),
               const SizedBox(height: 6),

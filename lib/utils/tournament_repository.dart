@@ -27,6 +27,7 @@ class TournamentRepository {
     required String location,
     required String lbbUrl,
     required int? swissRounds,
+    required bool deckCheck,
     required String createdBy,
   }) async {
     final doc = await _tournaments.add({
@@ -35,6 +36,7 @@ class TournamentRepository {
       'location': location,
       'lbb_url': lbbUrl,
       if (swissRounds != null) 'swiss_rounds': swissRounds,
+      'deck_check': deckCheck,
       'player_count': 0,
       'status': 'open',
       'created_by': createdBy,
@@ -50,12 +52,14 @@ class TournamentRepository {
     required String location,
     required String lbbUrl,
     required int? swissRounds,
+    required bool deckCheck,
   }) => _tournaments.doc(id).update({
     'name': name,
     'date': Timestamp.fromDate(date),
     'location': location,
     'lbb_url': lbbUrl,
     'swiss_rounds': swissRounds ?? FieldValue.delete(),
+    'deck_check': deckCheck,
   });
 
   Future<void> delete(String id) async {
@@ -63,8 +67,10 @@ class TournamentRepository {
     final tournament = _tournaments.doc(id);
     final reports = await tournament.collection('reports').get();
     final players = await tournament.collection('players').get();
+    final decks = await tournament.collection('decks').get();
     final refs = [
       ...reports.docs.map((doc) => doc.reference),
+      ...decks.docs.map((doc) => doc.reference),
       ...players.docs.map((doc) => doc.reference),
     ];
     for (var i = 0; i < refs.length; i += batchLimit) {
@@ -102,23 +108,25 @@ class TournamentRepository {
         return players;
       });
 
-  Future<void> addPlayer(
+  Future<String> addPlayer(
     String tournamentId, {
     required String name,
     required String userEmail,
     required String addedBy,
-  }) {
+  }) async {
     final tournament = _tournaments.doc(tournamentId);
+    final player = tournament.collection('players').doc();
     final batch =
         FirebaseFirestore.instance.batch()
-          ..set(tournament.collection('players').doc(), {
+          ..set(player, {
             'name': name,
             'user_email': userEmail,
             'added_by': addedBy,
             'added_at': FieldValue.serverTimestamp(),
           })
           ..update(tournament, {'player_count': FieldValue.increment(1)});
-    return batch.commit();
+    await batch.commit();
+    return player.id;
   }
 
   Future<void> removePlayer(String tournamentId, String playerId) {
@@ -126,6 +134,7 @@ class TournamentRepository {
     final batch =
         FirebaseFirestore.instance.batch()
           ..delete(tournament.collection('players').doc(playerId))
+          ..delete(tournament.collection('decks').doc(playerId))
           ..update(tournament, {'player_count': FieldValue.increment(-1)});
     return batch.commit();
   }
